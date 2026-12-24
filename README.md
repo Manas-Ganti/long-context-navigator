@@ -23,6 +23,11 @@ OOD ceiling violations rose above SFT's 0.017 at every snapshot. It is kept as a
 higher learning rate is pending. Nothing in this file is a
 placeholder; every number came from a command listed next to it.
 
+> **The model results below are no longer backed by files (2026-12-24).** A storage failure on the
+> cluster lost the outputs of the LLM baselines, the base-model evaluation, SFT and GRPO, so they
+> cannot be checked. The pipeline is being re-run from the start; don't cite those numbers until it
+> has. The model-free results are in `results/`.
+
 ---
 
 ## The task

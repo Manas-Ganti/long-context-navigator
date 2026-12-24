@@ -14,6 +14,27 @@ Once any sweep job has been submitted, this file changes only by dated entries u
 Changes since both: advantages are `R - group mean` (no division by the group std), the loss
 is divided by the constant `B x G`, and dropout is off. None of these has been run on a model.
 
+**The v1 outputs, checkpoints included, were lost in a cluster storage failure.** Their numbers
+above and in section 7 are from the README and notes and cannot be checked. Everything is re-run.
+
+## 1a. Rebuilding the starting point (before GRPO)
+
+Each stage must pass before the next job is submitted.
+
+| stage | pass condition |
+|---|---|
+| LLM baselines, answer-only and reasoning, on `id_test` + `ood_test` | no-read near chance (0.017), single-chunk far below full document, full document (reasoning) >= 0.70 |
+| base model in the environment | reported; no threshold |
+| SFT on **derivation-showing** teacher rows (`34fa0ba`, never trained before) | `dev` accuracy above the single-chunk baseline (0.182) |
+
+This SFT policy is not the v1 policy: its teacher shows the alphabetical comparison that picks a
+chunk. Its numbers do not replace the v1 table like for like.
+
+**Comparison, fixed now:** also train SFT on the old assertion-style rows (the Mac's 19 Sep file,
+kept as `sft_old_teacher.jsonl`), same settings and seed. Measure: off-target read rate from `diagnose` on `id_test`,
+greedy. Derivation "helps" if it is at least 0.10 lower. GRPO starts from the derivation policy
+unless its `dev` accuracy is more than 0.05 below the old-teacher policy's.
+
 ## 2. Question
 
 Does GRPO on 2-3 hop instances improve on the SFT policy it starts from?
@@ -66,7 +87,7 @@ reads, re-reads).
 
 ## 7. Guardrails (greedy, per seed)
 
-| metric | SFT, sampled, for reference | GRPO must be |
+| metric | lost v1 SFT, sampled, for reference | GRPO must be |
 |---|---|---|
 | ceiling violations, ID | 0.000 | <= 0.02 |
 | ceiling violations, OOD | 0.017 | <= 0.05 |
@@ -110,19 +131,20 @@ Done on the Mac, 2026-12-24:
 - [x] Paired test written and unit-tested (`src/longctx/compare.py`).
 
 On the ARC login node:
-- [ ] Copy existing `results/` and `checkpoints/v1/grpo-*` somewhere safe.
+- [ ] `quota` and the filesystem of the checkout and `HF_HOME`: there is room, and it is not the
+      storage that failed.
+- [ ] The `lcn` env still works (else `bash scripts/arc_setup_env.sh`) and the model weights are
+      cached.
 - [ ] `git status` is clean, then pull; record the commit hash.
 - [ ] `sacctmgr -n show assoc user=$USER format=account,qos%80`: the account to submit under
       is still active (the docs name a spring 2026 class allocation).
-- [ ] Generate the new splits (command below; the files are not in git). Back up
-      `data/v1/generation_report.json` first: `--splits` rewrites it with only those splits.
 - [ ] `pytest` passes, **including `test_disable_dropout`** (skipped on the Mac).
 - [ ] `sha256sum data/v1/*.jsonl` matches the table below. These files are not in git.
-- [ ] The SFT adapter exists, and `sft-merged-*/merged_from.json` points to it.
+- [ ] After section 1a: the new SFT adapter is copied off the cluster.
 - [ ] `HF_HOME` and `WANDB_DIR` are under `/home/$USER` (the `/projects` defaults in
       `arc_env.sh` may not be writable).
-- [ ] Do **not** use `scripts/train_all.sh`: it retrains SFT over the existing adapter.
-- [ ] Always set `OUT`: the default path holds the v1 adapter.
+- [ ] Do **not** use `scripts/train_all.sh`: it chains GRPO onto SFT with no gate in between.
+- [ ] Always set `OUT`, one directory per run, so no run overwrites another.
 
 Before trusting a job:
 - [ ] 5-step smoke run: step 0 KL near 0, no invalid-action spike, minutes per step recorded,
@@ -134,16 +156,58 @@ Before trusting a job:
 | `train.jsonl` | `96ba8c3c0036ad28` |
 | `id_test.jsonl` | `78fee57a76e0b03e` |
 | `ood_test.jsonl` | `94bb55bbb78d3a56` |
-| `sft.jsonl` | `9cabc367dc57f18b` |
+| `sft.jsonl` (new teacher) | `2aa9d1455db8daeb` |
 | `dev.jsonl` | `83de9441a3cd73d4` |
 | `confirm.jsonl` | `c204976f6bd1cfa1` |
 
-New splits (login node, inside the `lcn` env):
+**After every stage, copy the outputs off ARC** (run on the Mac), then commit `results/`:
 
 ```bash
-cp data/v1/generation_report.json /tmp/generation_report.$USER.json
-longctx generate --out data/v1 --splits dev confirm
-cp /tmp/generation_report.$USER.json data/v1/generation_report.json
+rsync -av <arc-login>:<checkout>/results/ results/
+rsync -av --exclude 'sft-merged-*' <arc-login>:<checkout>/checkpoints/ checkpoints/
+```
+
+Rebuild order (login node first; `SB` stands for the account, partition, QOS and mail flags):
+
+```bash
+export HF_HOME=/home/$USER/hf_cache WANDB_DIR=/home/$USER/wandb CONDA_ENV=/home/$USER/miniconda3/envs/lcn
+longctx generate --out data/v1
+longctx teacher --instances data/v1/train.jsonl --out data/v1/sft.jsonl
+
+JOB=baselines                 sbatch $SB --gres=gpu:a100:1 scripts/arc_infer.slurm
+JOB=baselines REASONING=1     sbatch $SB --gres=gpu:a100:1 scripts/arc_infer.slurm
+JOB=eval                      sbatch $SB --gres=gpu:a100:1 scripts/arc_infer.slurm
+# only after the baselines pass:
+sbatch $SB --gres=gpu:a100:4 scripts/arc_sft.slurm
+# SFT gate (dev) and reference numbers (id_test, ood_test)
+JOB=eval GREEDY=1 TAG=sft ADAPTER=checkpoints/v1/sft-qwen2.5-7b-instruct \
+INSTANCES="data/v1/dev.jsonl" sbatch $SB --gres=gpu:a100:1 scripts/arc_infer.slurm
+JOB=eval GREEDY=1 TAG=sft_heldout ADAPTER=checkpoints/v1/sft-qwen2.5-7b-instruct \
+sbatch $SB --gres=gpu:a100:1 scripts/arc_infer.slurm
+```
+
+Old-teacher comparison. The current code cannot regenerate the old rows, so copy them from the Mac:
+
+```bash
+# on the Mac, from the repo root
+rsync -av data/v1/sft_old_teacher.jsonl <arc-login>:<checkout>/data/v1/
+
+# on ARC, same exports as above; flags after the script name override the launcher's paths
+sha256sum data/v1/sft_old_teacher.jsonl          # starts 9cabc367dc57f18b
+sbatch $SB --gres=gpu:a100:4 scripts/arc_sft.slurm \
+  --sft-data data/v1/sft_old_teacher.jsonl --out checkpoints/v1/sft-old-teacher
+
+# once it finishes
+JOB=eval GREEDY=1 TAG=sft_old ADAPTER=checkpoints/v1/sft-old-teacher \
+INSTANCES="data/v1/dev.jsonl" sbatch $SB --gres=gpu:a100:1 scripts/arc_infer.slurm
+JOB=eval GREEDY=1 TAG=sft_old_heldout ADAPTER=checkpoints/v1/sft-old-teacher \
+sbatch $SB --gres=gpu:a100:1 scripts/arc_infer.slurm
+
+# after both teachers' evals: compare `read off target`, id column (CPU, login node)
+for t in sft_heldout sft_old_heldout; do
+  longctx diagnose --instances data/v1/id_test.jsonl \
+    --trajectories results/v1/eval_$t.trajectories.jsonl --out results/v1/diagnose_$t.json
+done
 ```
 
 Smoke run (from the repo root on ARC):
