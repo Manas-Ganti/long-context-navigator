@@ -11,12 +11,12 @@ loop over per-step samples:
     for each optimiser step:
         sample B instances (rank-local); roll out G episodes per instance
         (lockstep batched HF generate, per-step token ids recorded)
-        A_episode = (R - mean_group) / (std_group + eps); every step of the
-        episode inherits its episode's advantage
+        A_episode = R - mean_group (NOT divided by the group std: see
+        group_advantages); every step of the episode inherits it
         loss = -E[min(ratio * A, clip(ratio) * A)] + beta * KL(policy || reference)
         reference = the same model with the LoRA adapter disabled
         every EPISODE weighs the same: a step's loss is scaled by 1/(steps in
-        its episode). The first full run averaged over steps instead, so an
+        its episode), and the sum is divided by the constant B x G. The first full run averaged over steps instead, so an
         18-step budget-exhausted failure carried 9x the gradient of a 2-step
         ceiling violation and the policy learned to be short rather than
         right: over 60 steps accuracy fell 0.58 -> 0.37 while ceiling
@@ -66,17 +66,23 @@ from .schema import load_instances
 
 
 def group_advantages(rewards: list[float], eps: float = 1e-6) -> list[float]:
-    m = sum(rewards) / len(rewards)
-    var = sum((r - m) ** 2 for r in rewards) / len(rewards)
-    sd = var ** 0.5
-    if sd < eps:
+    """Mean-centred, deliberately not divided by the group std. Correct answers
+    differ only by the small step-efficiency term, so in an all-correct group
+    the std is tiny and dividing by it would turn a two-step difference into an
+    advantage as large as correct-vs-wrong."""
+    if max(rewards) - min(rewards) < eps:
         return [0.0] * len(rewards)
-    return [(r - m) / (sd + eps) for r in rewards]
+    m = sum(rewards) / len(rewards)
+    return [r - m for r in rewards]
 
 
 def make_samples(trajs, instances_per_group: int, group_size: int) -> tuple[list[dict], dict]:
     """Per-step samples with episode-level advantages. `trajs` is ordered as
-    [inst0 x G, inst1 x G, ...]."""
+    [inst0 x G, inst1 x G, ...].
+
+    `loss_divisor` is every episode rolled out, including those with no
+    gradient: dividing by only the contributing ones would amplify a step with
+    little signal, by a different factor on each rank."""
     samples = []
     usable_groups = 0
     for g in range(instances_per_group):
@@ -91,7 +97,18 @@ def make_samples(trajs, instances_per_group: int, group_size: int) -> tuple[list
                 samples.append({"prompt_ids": s["prompt_ids"], "completion_ids": s["completion_ids"],
                                 "advantage": a, "weight": 1.0 / len(steps)})
     return samples, {"usable_groups": usable_groups / max(instances_per_group, 1),
-                     "n_episodes": round(sum(s["weight"] for s in samples))}
+                     "loss_divisor": instances_per_group * group_size}
+
+
+def disable_dropout(model) -> None:
+    """Zero every dropout. The update runs in train mode (gradient checkpointing)
+    but the rollouts did not use dropout, so leaving it on adds noise to the
+    log-probabilities and to the KL to the reference."""
+    import torch
+
+    for m in model.modules():
+        if isinstance(m, torch.nn.Dropout):
+            m.p = 0.0
 
 
 def sequence_logprobs(model, batch, pad_id: int):
@@ -297,6 +314,7 @@ def main(argv=None):
                                    gradient_checkpointing=True)
         if not (args.adapter or args.resume):
             model = get_peft_model(model, common.lora_config(cfg.lora.r, cfg.lora.alpha, cfg.lora.dropout, cfg.lora.target))
+    disable_dropout(model)
     if dist.is_main:
         model.print_trainable_parameters()
     params = [p for p in model.parameters() if p.requires_grad]
@@ -340,12 +358,12 @@ def main(argv=None):
 
         # ---- update: local gradient, then averaged across ranks --------- #
         optimizer.zero_grad(set_to_none=True)
-        n_episodes = max(ginfo["n_episodes"], 1)
+        divisor = ginfo["loss_divisor"]
         kls, losses = [], []
         for m in range(0, len(samples), args.micro_batch):
             batch = collate(samples[m:m + args.micro_batch], tok.pad_token_id, device)
             loss, kl = grpo_loss(unwrapped, batch, clip_eps=clip_eps, kl_beta=kl_beta)
-            (loss / n_episodes).backward()      # mean over episodes, not over steps
+            (loss / divisor).backward()         # per episode, not per step
             losses.append(loss.item())          # summed over micro-batches below
             kls.append(kl)
         sync_grads(params)
@@ -363,7 +381,7 @@ def main(argv=None):
             "facts_kept": (comp["fact_retention_rate"] or 0.0) * comp["evidence_facts_compressed"],
             "facts": comp["evidence_facts_compressed"],
             "groups": len(picks), "usable": ginfo["usable_groups"] * len(picks), "samples": len(samples),
-            "loss": sum(losses) / n_episodes, "kl": sum(kls), "micro": len(losses), "ranks": 1,
+            "loss": sum(losses) / divisor, "kl": sum(kls), "micro": len(losses), "ranks": 1,
         }, device)
         n = max(sums["n"], 1)
         acc = sums["correct"] / n

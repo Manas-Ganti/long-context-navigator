@@ -56,3 +56,14 @@ splits:
     seed_base: 400000
     n_hops: [3]
     doc_tokens: [32000, 64000, 128000]
+  # GRPO v2 (docs/PREREG_grpo_v2.md): dev picks the learning rate, confirm is the primary test.
+  dev:
+    n: 300
+    seed_base: 500000
+    n_hops: [2, 3]
+    doc_tokens: [32000]
+  confirm:
+    n: 1500
+    seed_base: 600000
+    n_hops: [2, 3]
+    doc_tokens: [32000]

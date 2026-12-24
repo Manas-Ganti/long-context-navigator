@@ -1,0 +1,41 @@
+{
+ "mechanical": {
+  "n": 1800,
+  "applicable": true,
+  "by_hops": {
+   "2": {
+    "no_read_fixed_guess": 0.0,
+    "no_read_chance": 0.016888651782219075,
+    "single_chunk_oracle_expected": 0.18334361822482773,
+    "single_chunk_oracle_sampled": 0.18898488120950324,
+    "single_chunk_top_overlap_contains_answer": 0.0,
+    "full_document_oracle": 1.0,
+    "n": 926
+   },
+   "3": {
+    "no_read_fixed_guess": 0.0,
+    "no_read_chance": 0.016884553401923217,
+    "single_chunk_oracle_expected": 0.18014329301514656,
+    "single_chunk_oracle_sampled": 0.20022883295194507,
+    "single_chunk_top_overlap_contains_answer": 0.0,
+    "full_document_oracle": 1.0,
+    "n": 874
+   }
+  },
+  "overall": {
+   "full_document_oracle": 1.0,
+   "no_read_fixed_guess": 0.0,
+   "single_chunk_oracle_expected": 0.18178968253968256,
+   "single_chunk_oracle_sampled": 0.19444444444444445,
+   "single_chunk_top_overlap_contains_answer": 0.0,
+   "no_read_chance": 0.016886661790897643
+  }
+ },
+ "llm": null,
+ "n": 1800,
+ "instances": [
+  "data/v1/dev.jsonl",
+  "data/v1/confirm.jsonl"
+ ],
+ "model": null
+}

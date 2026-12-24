@@ -269,7 +269,7 @@ plain `transformers.Trainer` + LoRA with the loss on the assistant tokens, no mu
   one completion per fixed prompt, and packing a multi-step episode into that shape would
   recompute logprobs under a context the policy never conditioned on. The loop: B instances ×
   G episodes per rank (lockstep-batched HF generate, per-step token ids recorded);
-  `A = (R − mean_group) / std_group` inherited by every step of the episode; clipped surrogate
+  `A = R − mean_group` inherited by every step of the episode (the runs reported below divided by `std_group`); clipped surrogate
   + `β·KL` to the adapter-disabled reference; DDP or DeepSpeed ZeRO-2 through `accelerate`.
   Only `n_hops ≤ train_max_hops = 3` is ever trained on. Curriculum (`--curriculum`) starts at
   2 hops and escalates when the windowed success rate passes a threshold.
