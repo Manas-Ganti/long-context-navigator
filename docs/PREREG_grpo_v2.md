@@ -35,6 +35,14 @@ kept as `sft_old_teacher.jsonl`), same settings and seed. Measure: off-target re
 greedy. Derivation "helps" if it is at least 0.10 lower. GRPO starts from the derivation policy
 unless its `dev` accuracy is more than 0.05 below the old-teacher policy's.
 
+**Hardware and account (set 2026-12-24, before any v2 result).** All model runs use VT ARC Owl B200
+(`b200_normal_q`, `owl_b200_normal_short`), account `tml_2026`, and the `lcn` env (torch 2.13.0
+cu130, vLLM 0.29.0, transformers 5.17.0). Policies that are compared use the same GPU type and the
+same inference backend: vLLM if the check job passes, otherwise `--backend hf` for all of them.
+
+**Gate order:** the full SFT runs are submitted only after the baseline results have been read and
+pass, even though this costs a second queue wait. A 10-step SFT setup test is allowed before that.
+
 ## 2. Question
 
 Does GRPO on 2-3 hop instances improve on the SFT policy it starts from?
@@ -108,15 +116,16 @@ If the greedy SFT control itself breaks one of these limits, amend before any GR
 
 - Seeds **0, 1, 2** at the selected rate. `G=8`, `B=4` per GPU, 4 GPUs, `kl_beta=0.04`,
   `train_max_hops=3`, curriculum off.
-- **120 steps each**, one 23 h job, if the smoke run shows about 10 min/step or better. The
-  step count is fixed here, or by amendment after the smoke run and before the sweep.
+- **120 steps each**, one 23 h job. The count was sized from A100 timing: it is confirmed or
+  changed by amendment after the B200 smoke run and before the sweep.
 - No seed is dropped or rerun for a bad result. A job killed by the cluster resumes from its
   last snapshot and the resume is noted (optimizer state is not saved).
 
 ## 10. Budget and stop-loss
 
-At the measured v1 rate (about 10 min/step on 4 A100): sweep about 80 GPU-hours, three seeds
-about 240 GPU-hours, evaluation a few more.
+Not yet measured on B200. The v1 notes give about 10 min/step on 4 A100, which would be about 80
+GPU-hours for the sweep and 240 for three seeds; treat that as a likely overestimate and replace it
+with the smoke-run timing.
 
 **Stop-loss: 2027-02-15.** If the rule in section 5 is not met by then, write it up as a
 negative result. No further GRPO runs after a completed three-seed null.
@@ -133,11 +142,15 @@ Done on the Mac, 2026-12-24:
 On the ARC login node:
 - [ ] `quota` and the filesystem of the checkout and `HF_HOME`: there is room, and it is not the
       storage that failed.
-- [ ] The `lcn` env still works (else `bash scripts/arc_setup_env.sh`) and the model weights are
-      cached.
+- [ ] The B200 check job passes on the `lcn` env (vLLM inference, 8 instances) and the model weights
+      are cached.
+- [ ] The 10-step SFT test logs no `WARNING dropped` setting and its loss falls.
+      (2026-12-27: loss fell 2.245 to 2.012, but `warmup_ratio` was dropped by transformers 5.x.
+      Fixed in `common.supported_config_kwargs`; the full SFT log must show it remapped to
+      `warmup_steps`.)
 - [ ] `git status` is clean, then pull; record the commit hash.
-- [ ] `sacctmgr -n show assoc user=$USER format=account,qos%80`: the account to submit under
-      is still active (the docs name a spring 2026 class allocation).
+- [ ] `sacctmgr -n show assoc user=$USER account=tml_2026 format=account,qos%200` lists
+      `owl_b200_normal_short`. Submit from an Owl login node.
 - [ ] `pytest` passes, **including `test_disable_dropout`** (skipped on the Mac).
 - [ ] `sha256sum data/v1/*.jsonl` matches the table below. These files are not in git.
 - [ ] After section 1a: the new SFT adapter is copied off the cluster.
@@ -153,9 +166,9 @@ Before trusting a job:
 
 | file | sha256 (first 16) |
 |---|---|
-| `train.jsonl` | `96ba8c3c0036ad28` |
-| `id_test.jsonl` | `78fee57a76e0b03e` |
-| `ood_test.jsonl` | `94bb55bbb78d3a56` |
+| `train.jsonl` | `dfe5a3609b9b4c31` |
+| `id_test.jsonl` | `ffe5c5f9aa564ca9` |
+| `ood_test.jsonl` | `e80bc7340bd34b93` |
 | `sft.jsonl` (new teacher) | `2aa9d1455db8daeb` |
 | `dev.jsonl` | `83de9441a3cd73d4` |
 | `confirm.jsonl` | `c204976f6bd1cfa1` |
@@ -167,23 +180,24 @@ rsync -av <arc-login>:<checkout>/results/ results/
 rsync -av --exclude 'sft-merged-*' <arc-login>:<checkout>/checkpoints/ checkpoints/
 ```
 
-Rebuild order (login node first; `SB` stands for the account, partition, QOS and mail flags):
+Rebuild order (Owl login node, from the repo root):
 
 ```bash
 export HF_HOME=/home/$USER/hf_cache WANDB_DIR=/home/$USER/wandb CONDA_ENV=/home/$USER/miniconda3/envs/lcn
+SB="--account=tml_2026 --partition=b200_normal_q --qos=owl_b200_normal_short --mail-user=$USER@vt.edu"
 longctx generate --out data/v1
 longctx teacher --instances data/v1/train.jsonl --out data/v1/sft.jsonl
 
-JOB=baselines                 sbatch $SB --gres=gpu:a100:1 scripts/arc_infer.slurm
-JOB=baselines REASONING=1     sbatch $SB --gres=gpu:a100:1 scripts/arc_infer.slurm
-JOB=eval                      sbatch $SB --gres=gpu:a100:1 scripts/arc_infer.slurm
+JOB=baselines                 sbatch $SB --gres=gpu:1 scripts/arc_infer.slurm
+JOB=baselines REASONING=1     sbatch $SB --gres=gpu:1 scripts/arc_infer.slurm
+JOB=eval                      sbatch $SB --gres=gpu:1 scripts/arc_infer.slurm
 # only after the baselines pass:
-sbatch $SB --gres=gpu:a100:4 scripts/arc_sft.slurm
+sbatch $SB --gres=gpu:4 scripts/arc_sft.slurm
 # SFT gate (dev) and reference numbers (id_test, ood_test)
 JOB=eval GREEDY=1 TAG=sft ADAPTER=checkpoints/v1/sft-qwen2.5-7b-instruct \
-INSTANCES="data/v1/dev.jsonl" sbatch $SB --gres=gpu:a100:1 scripts/arc_infer.slurm
+INSTANCES="data/v1/dev.jsonl" sbatch $SB --gres=gpu:1 scripts/arc_infer.slurm
 JOB=eval GREEDY=1 TAG=sft_heldout ADAPTER=checkpoints/v1/sft-qwen2.5-7b-instruct \
-sbatch $SB --gres=gpu:a100:1 scripts/arc_infer.slurm
+sbatch $SB --gres=gpu:1 scripts/arc_infer.slurm
 ```
 
 Old-teacher comparison. The current code cannot regenerate the old rows, so copy them from the Mac:
@@ -192,16 +206,16 @@ Old-teacher comparison. The current code cannot regenerate the old rows, so copy
 # on the Mac, from the repo root
 rsync -av data/v1/sft_old_teacher.jsonl <arc-login>:<checkout>/data/v1/
 
-# on ARC, same exports as above; flags after the script name override the launcher's paths
+# on Owl, same exports and SB as above; flags after the script name override the launcher's paths
 sha256sum data/v1/sft_old_teacher.jsonl          # starts 9cabc367dc57f18b
-sbatch $SB --gres=gpu:a100:4 scripts/arc_sft.slurm \
+sbatch $SB --gres=gpu:4 scripts/arc_sft.slurm \
   --sft-data data/v1/sft_old_teacher.jsonl --out checkpoints/v1/sft-old-teacher
 
 # once it finishes
 JOB=eval GREEDY=1 TAG=sft_old ADAPTER=checkpoints/v1/sft-old-teacher \
-INSTANCES="data/v1/dev.jsonl" sbatch $SB --gres=gpu:a100:1 scripts/arc_infer.slurm
+INSTANCES="data/v1/dev.jsonl" sbatch $SB --gres=gpu:1 scripts/arc_infer.slurm
 JOB=eval GREEDY=1 TAG=sft_old_heldout ADAPTER=checkpoints/v1/sft-old-teacher \
-sbatch $SB --gres=gpu:a100:1 scripts/arc_infer.slurm
+sbatch $SB --gres=gpu:1 scripts/arc_infer.slurm
 
 # after both teachers' evals: compare `read off target`, id column (CPU, login node)
 for t in sft_heldout sft_old_heldout; do
@@ -216,17 +230,17 @@ Smoke run (from the repo root on ARC):
 HF_HOME=/home/$USER/hf_cache WANDB_DIR=/home/$USER/wandb \
 CONDA_ENV=/home/$USER/miniconda3/envs/lcn \
 OUT=checkpoints/v1/grpo-v2-smoke LR=1e-5 SAVE_EVERY=5 \
-sbatch --account=<checked above> --partition=a100_normal_q --qos=tc_a100_normal_short \
-  --gres=gpu:a100:4 --time=02:00:00 --mail-user=$USER@vt.edu \
+sbatch --account=tml_2026 --partition=b200_normal_q --qos=owl_b200_normal_short \
+  --gres=gpu:4 --time=02:00:00 --mail-user=$USER@vt.edu \
   scripts/arc_grpo.slurm --max-steps 5 --seed 0
 ```
 
-Evaluation and test (same sbatch account, partition and QOS flags, 1 GPU):
+Evaluation and test (same `SB`, 1 GPU):
 
 ```bash
 # greedy SFT control: merged model, no adapter
 JOB=eval GREEDY=1 TAG=v2_sft INSTANCES="data/v1/confirm.jsonl" \
-MODEL=checkpoints/v1/sft-merged-qwen2.5-7b-instruct sbatch ... scripts/arc_infer.slurm
+MODEL=checkpoints/v1/sft-merged-qwen2.5-7b-instruct sbatch $SB --gres=gpu:1 scripts/arc_infer.slurm
 # one per seed: add ADAPTER=checkpoints/v1/grpo-v2-seed0 TAG=v2_seed0
 
 python -m longctx.compare --control results/v1/eval_v2_sft.trajectories.jsonl \

@@ -101,6 +101,11 @@ def supported_config_kwargs(cls, desired: dict) -> dict:
         if k in accepted:
             out[k] = v
             continue
+        # transformers 5.x folded warmup_ratio into warmup_steps (a float < 1 is a fraction)
+        if k == "warmup_ratio" and "warmup_steps" in accepted and "warmup_steps" not in desired and 0 <= v < 1:
+            out["warmup_steps"] = v
+            remapped.append("warmup_ratio -> warmup_steps")
+            continue
         stem = k.replace("_", "")
         cand = [a for a in accepted if a not in desired and stem in a.replace("_", "")]
         if len(cand) == 1:
