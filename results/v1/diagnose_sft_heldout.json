@@ -1,0 +1,44 @@
+{
+ "id": {
+  "episodes": 300,
+  "outcomes": {
+   "correct": 0.7466666666666667,
+   "budget_exhausted": 0.20666666666666667,
+   "wrong_answer": 0.04666666666666667
+  },
+  "reads_per_episode": 3.966666666666667,
+  "hops_resolved_per_episode": 2.1433333333333335,
+  "hops_needed_per_episode": 2.58,
+  "read_precision_on_target": 0.5403361344537815,
+  "read_off_target": 0.08991596638655462,
+  "read_re_read": 0.3663865546218487,
+  "read_out_of_order": 0.0033613445378151263,
+  "wasted_read_steps_per_episode": 1.8233333333333333,
+  "steps_per_episode": 7.933333333333334,
+  "miss_wrong_section": 0.14018691588785046,
+  "miss_adjacent_of_right_section": 0.8695652173913043,
+  "miss_distance": 1.3043478260869565,
+  "miss_distance_if_random": 3.56784420289855
+ },
+ "all": {
+  "episodes": 300,
+  "outcomes": {
+   "correct": 0.7466666666666667,
+   "budget_exhausted": 0.20666666666666667,
+   "wrong_answer": 0.04666666666666667
+  },
+  "reads_per_episode": 3.966666666666667,
+  "hops_resolved_per_episode": 2.1433333333333335,
+  "hops_needed_per_episode": 2.58,
+  "read_precision_on_target": 0.5403361344537815,
+  "read_off_target": 0.08991596638655462,
+  "read_re_read": 0.3663865546218487,
+  "read_out_of_order": 0.0033613445378151263,
+  "wasted_read_steps_per_episode": 1.8233333333333333,
+  "steps_per_episode": 7.933333333333334,
+  "miss_wrong_section": 0.14018691588785046,
+  "miss_adjacent_of_right_section": 0.8695652173913043,
+  "miss_distance": 1.3043478260869565,
+  "miss_distance_if_random": 3.56784420289855
+ }
+}

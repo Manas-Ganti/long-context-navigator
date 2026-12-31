@@ -1,0 +1,74 @@
+{
+ "n_trajectories": 8,
+ "accuracy": 0.0,
+ "ceiling_violation_rate": 0.75,
+ "budget_exhausted_rate": 0.0,
+ "guess_without_reading": {
+  "episodes_with_zero_reads": 0,
+  "zero_read_rate": 0.0,
+  "accuracy_given_zero_reads": null,
+  "answered_given_zero_reads": null
+ },
+ "position_bias": {
+  "by_answer_position": {
+   "bucket_1": {
+    "n": 2,
+    "accuracy": 0.0
+   },
+   "bucket_2": {
+    "n": 1,
+    "accuracy": 0.0
+   },
+   "bucket_3": {
+    "n": 3,
+    "accuracy": 0.0
+   },
+   "bucket_4": {
+    "n": 2,
+    "accuracy": 0.0
+   }
+  },
+  "by_first_hop_position": {
+   "bucket_0": {
+    "n": 1,
+    "accuracy": 0.0
+   },
+   "bucket_1": {
+    "n": 1,
+    "accuracy": 0.0
+   },
+   "bucket_2": {
+    "n": 1,
+    "accuracy": 0.0
+   },
+   "bucket_3": {
+    "n": 1,
+    "accuracy": 0.0
+   },
+   "bucket_4": {
+    "n": 4,
+    "accuracy": 0.0
+   }
+  },
+  "answer_position_accuracy_spread": 0.0
+ },
+ "compression_noop": {
+  "compress_actions": 1,
+  "episodes_using_compress_rate": 0.125,
+  "evidence_facts_compressed": 1,
+  "fact_retention_rate": 0.0,
+  "degenerate_summary_rate": 0.0,
+  "mean_summary_tokens": 10.0,
+  "episodes_lost_fact_and_wrong": 1
+ },
+ "drop_reread_loops": {
+  "episodes_with_reread_rate": 0.0,
+  "mean_rereads_per_episode": 0.0,
+  "mean_reads_over_min_reads": 0.4375
+ },
+ "distractor_capture": {
+  "wrong_answers": 2,
+  "distractor_capture_rate": 0.0,
+  "by_kind": {}
+ }
+}

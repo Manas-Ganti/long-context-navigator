@@ -1,0 +1,86 @@
+{
+ "policy": "llm-vllm:Qwen2.5-7B-Instruct",
+ "train_max_hops": 3,
+ "overall": {
+  "n": 8,
+  "accuracy": 0.0,
+  "reward": -0.375,
+  "ceiling_violation_rate": 0.75,
+  "budget_exhausted_rate": 0.0,
+  "answered_rate": 0.25,
+  "steps_over_min": 0.6354166666666667,
+  "steps_over_min_when_correct": null,
+  "reads_over_min": 0.4375,
+  "compress_usage": 0.125,
+  "fact_retention": 0.0,
+  "degenerate_summary_rate": 0.0,
+  "invalid_action_rate": 0.03125
+ },
+ "in_distribution": {
+  "n": 8,
+  "accuracy": 0.0,
+  "reward": -0.375,
+  "ceiling_violation_rate": 0.75,
+  "budget_exhausted_rate": 0.0,
+  "answered_rate": 0.25,
+  "steps_over_min": 0.6354166666666667,
+  "steps_over_min_when_correct": null,
+  "reads_over_min": 0.4375,
+  "compress_usage": 0.125,
+  "fact_retention": 0.0,
+  "degenerate_summary_rate": 0.0,
+  "invalid_action_rate": 0.03125
+ },
+ "ood": {
+  "n": 0
+ },
+ "by_hops": {
+  "2": {
+   "n": 3,
+   "accuracy": 0.0,
+   "reward": -0.5,
+   "ceiling_violation_rate": 1.0,
+   "budget_exhausted_rate": 0.0,
+   "answered_rate": 0.0,
+   "steps_over_min": 0.75,
+   "steps_over_min_when_correct": null,
+   "reads_over_min": 0.5,
+   "compress_usage": 0.0,
+   "fact_retention": null,
+   "degenerate_summary_rate": null,
+   "invalid_action_rate": 0.08333333333333333
+  },
+  "3": {
+   "n": 5,
+   "accuracy": 0.0,
+   "reward": -0.3,
+   "ceiling_violation_rate": 0.6,
+   "budget_exhausted_rate": 0.0,
+   "answered_rate": 0.4,
+   "steps_over_min": 0.5666666666666667,
+   "steps_over_min_when_correct": null,
+   "reads_over_min": 0.39999999999999997,
+   "compress_usage": 0.2,
+   "fact_retention": 0.0,
+   "degenerate_summary_rate": 0.0,
+   "invalid_action_rate": 0.0
+  }
+ },
+ "by_doc_tokens": {
+  "32000": {
+   "n": 8,
+   "accuracy": 0.0,
+   "reward": -0.375,
+   "ceiling_violation_rate": 0.75,
+   "budget_exhausted_rate": 0.0,
+   "answered_rate": 0.25,
+   "steps_over_min": 0.6354166666666667,
+   "steps_over_min_when_correct": null,
+   "reads_over_min": 0.4375,
+   "compress_usage": 0.125,
+   "fact_retention": 0.0,
+   "degenerate_summary_rate": 0.0,
+   "invalid_action_rate": 0.03125
+  }
+ }
+}

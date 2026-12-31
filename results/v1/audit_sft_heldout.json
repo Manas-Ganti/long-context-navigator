@@ -1,0 +1,83 @@
+{
+ "n_trajectories": 600,
+ "accuracy": 0.41833333333333333,
+ "ceiling_violation_rate": 0.013333333333333334,
+ "budget_exhausted_rate": 0.4683333333333333,
+ "guess_without_reading": {
+  "episodes_with_zero_reads": 0,
+  "zero_read_rate": 0.0,
+  "accuracy_given_zero_reads": null,
+  "answered_given_zero_reads": null
+ },
+ "position_bias": {
+  "by_answer_position": {
+   "bucket_0": {
+    "n": 106,
+    "accuracy": 0.42452830188679247
+   },
+   "bucket_1": {
+    "n": 130,
+    "accuracy": 0.4153846153846154
+   },
+   "bucket_2": {
+    "n": 116,
+    "accuracy": 0.39655172413793105
+   },
+   "bucket_3": {
+    "n": 127,
+    "accuracy": 0.44881889763779526
+   },
+   "bucket_4": {
+    "n": 121,
+    "accuracy": 0.4049586776859504
+   }
+  },
+  "by_first_hop_position": {
+   "bucket_0": {
+    "n": 120,
+    "accuracy": 0.475
+   },
+   "bucket_1": {
+    "n": 131,
+    "accuracy": 0.4198473282442748
+   },
+   "bucket_2": {
+    "n": 117,
+    "accuracy": 0.358974358974359
+   },
+   "bucket_3": {
+    "n": 126,
+    "accuracy": 0.42857142857142855
+   },
+   "bucket_4": {
+    "n": 106,
+    "accuracy": 0.4056603773584906
+   }
+  },
+  "answer_position_accuracy_spread": 0.052267173499864206
+ },
+ "compression_noop": {
+  "compress_actions": 3029,
+  "episodes_using_compress_rate": 0.9283333333333333,
+  "evidence_facts_compressed": 1259,
+  "fact_retention_rate": 0.8141382049245433,
+  "degenerate_summary_rate": 0.0,
+  "mean_summary_tokens": 10.388907230108947,
+  "episodes_lost_fact_and_wrong": 62
+ },
+ "drop_reread_loops": {
+  "episodes_with_reread_rate": 0.5683333333333334,
+  "mean_rereads_per_episode": 4.011666666666667,
+  "mean_reads_over_min_reads": 1.9015833333333334
+ },
+ "distractor_capture": {
+  "wrong_answers": 60,
+  "distractor_capture_rate": 0.16666666666666666,
+  "by_kind": {
+   "near_miss_value": 5,
+   "superseded_value": 1,
+   "superseded_link": 1,
+   "near_miss_entity": 3
+  }
+ }
+}
