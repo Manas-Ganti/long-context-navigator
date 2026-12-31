@@ -1,8 +1,7 @@
 # Pre-registration: GRPO v2
 
-**Status: DRAFT (2026-12-24). Not in force until Manas approves it and it is committed.**
-Once any sweep job has been submitted, this file changes only by dated entries under
-"Amendments".
+**Status: in force from the commit that carries this line (2026-12-31), made by Manas before any
+GRPO job.** From then on this file changes only by dated entries under "Amendments".
 
 ## 1. History this run follows
 
@@ -252,4 +251,13 @@ The script checks conditions 1-3 of section 5. Condition 4 (guardrails) is read 
 
 ## Amendments
 
-None.
+Both entries below were made on 2026-12-31, before any GRPO job.
+
+1. **The 5-step smoke run (section 11) is dropped.** The first sweep job (lr 1e-5) takes its place:
+   the other two rates start only if it finishes cleanly. Its step-0 KL, invalid actions, minutes
+   per step and saved adapter are checked there, and the 120-step count in section 9 is confirmed or
+   amended from its timing before any headline run.
+2. **The old-teacher comparison (section 1a) is invalid.** The old rows carry the earlier system
+   prompt and map header, but the policy was evaluated with the current ones. Observed on `dev`:
+   derivation 0.737, old 0.167; no claim about the teacher is made from this. GRPO starts from the
+   derivation policy.
